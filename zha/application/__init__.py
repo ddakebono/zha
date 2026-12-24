@@ -14,6 +14,7 @@ class Platform(StrEnum):
     DEVICE_TRACKER = "device_tracker"
     EVENT = "event"
     FAN = "fan"
+    INFRARED = "infrared"
     LIGHT = "light"
     LOCK = "lock"
     NUMBER = "number"
@@ -39,6 +40,7 @@ class EntityPlatform(StrEnum):
 
     BINARY_SENSOR = "binary_sensor"
     BUTTON = "button"
+    EVENT = "event"
     NUMBER = "number"
     SENSOR = "sensor"
     SELECT = "select"

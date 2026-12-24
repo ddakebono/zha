@@ -1,8 +1,10 @@
 """Test ZHA device switch."""
 
 import asyncio
+from collections.abc import Iterator
 import logging
 import time
+from typing import Any
 from unittest import mock
 from unittest.mock import AsyncMock, call, patch
 
@@ -51,17 +53,23 @@ from zha.application.const import (
     UNKNOWN,
 )
 from zha.application.gateway import Gateway
-from zha.application.platforms import PlatformEntity
+from zha.application.platforms import EntityCategory, PlatformEntity
 from zha.application.platforms.binary_sensor import IASZone
-from zha.application.platforms.light import Light
+from zha.application.platforms.light import HueLight, Light
+from zha.application.platforms.number import (
+    OnLevelConfigurationEntity,
+    StartUpCurrentLevelConfigurationEntity,
+)
 from zha.application.platforms.sensor import Battery, LQISensor, RSSISensor
 from zha.application.platforms.sensor.device_class import (
     SensorDeviceClass,
     SensorStateClass,
 )
 from zha.application.platforms.switch import Switch
+from zha.const import STATE_CHANGED
 from zha.exceptions import ZHAException
-from zha.quirks import DeviceRegistry
+from zha.quirks import DeviceMatch, DeviceRegistry, ModelInfo
+from zha.zigbee.cluster_config import initialize_cluster_configs
 from zha.zigbee.device import (
     ClusterBinding,
     Device,
@@ -71,11 +79,11 @@ from zha.zigbee.device import (
     ZHAEvent,
     get_device_automation_triggers,
 )
-from zha.zigbee.group import Group, GroupMemberReference
+from zha.zigbee.group import Group
 
 
 def zigpy_device(zha_gateway: Gateway, with_basic_cluster: bool = True, **kwargs):
-    """Return a ZigpyDevice with a switch cluster."""
+    """Return a ZigbeeDevice with a switch cluster."""
     in_clusters = [general.OnOff.cluster_id]
     if with_basic_cluster:
         in_clusters.append(general.Basic.cluster_id)
@@ -92,7 +100,7 @@ def zigpy_device(zha_gateway: Gateway, with_basic_cluster: bool = True, **kwargs
 
 
 def zigpy_device_mains(zha_gateway: Gateway, with_basic_cluster: bool = True):
-    """Return a ZigpyDevice with a switch cluster."""
+    """Return a ZigbeeDevice with a switch cluster."""
     in_clusters = [general.OnOff.cluster_id]
     if with_basic_cluster:
         in_clusters.append(general.Basic.cluster_id)
@@ -225,6 +233,90 @@ async def test_check_available_success(
         entity.emit.reset_mock()
 
 
+@pytest.mark.parametrize("seen_while_off_network", [False, True])
+async def test_on_network_emits_entity_availability(
+    zha_gateway: Gateway, seen_while_off_network: bool
+) -> None:
+    """Test entities emit their availability when the device leaves and returns."""
+    zigpy_dev = zigpy_device_mains(zha_gateway, with_basic_cluster=True)
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+
+    # we want to test the device availability handling alone
+    zha_gateway.global_updater.stop()
+
+    entities = list(zha_device.platform_entities.values())
+    assert entities
+    diffs: dict[str, list[dict]] = {entity.unique_id: [] for entity in entities}
+    for entity in entities:
+        entity.on_event(
+            STATE_CHANGED,
+            lambda event, uid=entity.unique_id: diffs[uid].append(event.state_diff),
+        )
+
+    zha_device.on_network = False
+    await zha_gateway.async_block_till_done()
+    assert zha_device.available is False
+    for entity in entities:
+        assert any(diff.get("available") is False for diff in diffs[entity.unique_id])
+        diffs[entity.unique_id].clear()
+
+    if seen_while_off_network:
+        # the availability checker saw recent traffic, but the device is still
+        # not on the network, so it stays unavailable
+        zha_device.update_available(True)
+        await zha_gateway.async_block_till_done()
+        assert zha_device.available is False
+        for entity in entities:
+            assert all("available" not in diff for diff in diffs[entity.unique_id])
+
+    zha_device.on_network = True
+    await zha_gateway.async_block_till_done()
+    assert zha_device.available is True
+    for entity in entities:
+        assert entity.state.available is True
+        assert any(diff.get("available") is True for diff in diffs[entity.unique_id])
+
+
+async def test_check_available_does_not_reinitialize_device_off_network(
+    zha_gateway: Gateway,
+) -> None:
+    """Test a device that left the network isn't re-initialized by every check."""
+    zigpy_dev = zigpy_device_mains(zha_gateway, with_basic_cluster=True)
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+    on_off_cluster = zigpy_dev.endpoints[3].on_off
+
+    # we want to test the device availability handling alone
+    zha_gateway.global_updater.stop()
+
+    # The device leaves the network right after it was last seen
+    zigpy_dev.last_seen = time.time()
+    zha_gateway.device_left(zigpy_dev)
+    await zha_gateway.async_block_till_done()
+    assert zha_device.available is False
+
+    on_off_cluster.read_attributes.reset_mock()
+
+    with patch.object(
+        zha_device, "async_initialize", wraps=zha_device.async_initialize
+    ) as async_initialize:
+        # Its last message is still recent for the next availability checks
+        for _ in range(3):
+            await zha_device._check_available()
+            await zha_gateway.async_block_till_done()
+
+        # It stays unavailable, and is not re-initialized while it is gone
+        assert zha_device.available is False
+        assert on_off_cluster.read_attributes.await_count == 0
+        assert async_initialize.await_count == 0
+
+        # Once it is back on the network, it is re-initialized once
+        zha_gateway.handle_message(zigpy_dev, 0x0104, 0x0006, 3, 1, b"")
+        await zha_gateway.async_block_till_done()
+
+        assert zha_device.available is True
+        assert async_initialize.await_count == 1
+
+
 async def test_check_available_unsuccessful(
     zha_gateway: Gateway,
 ) -> None:
@@ -313,6 +405,80 @@ async def test_check_available_no_basic_cluster(
 
     assert zha_device.available is False
     assert "does not have a mandatory basic cluster" in caplog.text
+
+
+async def test_check_available_skips_stale_coordinator(
+    zha_gateway: Gateway,
+) -> None:
+    """Check that a former coordinator is not marked unavailable."""
+    old_coord_dev = zigpy_device(
+        zha_gateway,
+        with_basic_cluster=False,
+        ieee="aa:bb:cc:dd:ee:ff:00:12",
+        nwk=0x0000,
+    )
+    old_coord_dev.node_desc = old_coord_dev.node_desc.replace(
+        logical_type=zdo_t.LogicalType.Coordinator
+    )
+    zha_device = await join_zigpy_device(zha_gateway, old_coord_dev)
+
+    assert not zha_device.is_active_coordinator
+    assert zha_device.available is True
+
+    old_coord_dev.last_seen = time.time() - zha_device.consider_unavailable_time - 2
+    await _send_time_changed(
+        zha_gateway, zha_gateway._device_availability_checker.__polling_interval + 1
+    )
+
+    assert zha_device.available is True
+
+
+async def test_check_available_skips_active_coordinator(
+    zha_gateway: Gateway,
+) -> None:
+    """Check that the active coordinator is never marked unavailable."""
+    coord_dev = zigpy_device(
+        zha_gateway,
+        with_basic_cluster=False,
+        ieee="aa:bb:cc:dd:ee:ff:00:11",
+        nwk=0x0000,
+    )
+    coord_dev.node_desc = coord_dev.node_desc.replace(
+        logical_type=zdo_t.LogicalType.Coordinator
+    )
+    zha_device = await join_zigpy_device(zha_gateway, coord_dev)
+    zha_gateway.application_controller.state.node_info.ieee = coord_dev.ieee
+
+    assert zha_device.is_active_coordinator
+    assert zha_device.available is True
+
+    coord_dev.last_seen = time.time() - zha_device.consider_unavailable_time - 2
+    await zha_device._check_available()
+
+    # `available` is always True for the active coordinator, so check the raw flag
+    assert zha_device._available is True
+    assert zha_device.available is True
+
+
+async def test_discover_entities_skips_zdo_endpoint(
+    zha_gateway: Gateway,
+) -> None:
+    """Check that endpoint 0 is never passed to endpoint entity discovery."""
+    zha_device = await join_zigpy_device(
+        zha_gateway, zigpy_device(zha_gateway, with_basic_cluster=True)
+    )
+    # `Device.endpoints` only holds non-ZDO endpoints, so ep 0 is injected
+    zha_device._endpoints[0] = mock.MagicMock()
+
+    with patch(
+        "zha.zigbee.device.discovery.discover_entities_for_endpoint",
+        return_value=iter(()),
+    ) as discover:
+        list(zha_device.discover_entities())
+
+    discovered = {c.args[0] for c in discover.mock_calls}
+    assert zha_device._endpoints[0] not in discovered
+    assert discovered == {ep for i, ep in zha_device._endpoints.items() if i != 0}
 
 
 async def test_device_is_active_coordinator(
@@ -799,7 +965,7 @@ async def test_async_add_to_group_remove_from_group(
 
     assert (zha_device.ieee, 3) not in group.zigpy_group.members
 
-    with patch("zigpy.device.Device.add_to_group", side_effect=ZigbeeException):
+    with patch("zigpy.device.ZigbeeDevice.add_to_group", side_effect=ZigbeeException):
         await zha_device.async_add_to_group(group.group_id)
         assert (zha_device.ieee, 3) not in group.zigpy_group.members
         assert (
@@ -820,7 +986,9 @@ async def test_async_add_to_group_remove_from_group(
     await zha_device.async_add_to_group(group.group_id)
     assert (zha_device.ieee, 3) in group.zigpy_group.members
 
-    with patch("zigpy.device.Device.remove_from_group", side_effect=ZigbeeException):
+    with patch(
+        "zigpy.device.ZigbeeDevice.remove_from_group", side_effect=ZigbeeException
+    ):
         await zha_device.async_remove_from_group(group.group_id)
         assert (zha_device.ieee, 3) in group.zigpy_group.members
         assert (
@@ -837,6 +1005,47 @@ async def test_async_add_to_group_remove_from_group(
             "Failed to remove endpoint: 3 for device '00:0d:6f:00:0a:90:69:e7' from group: 0x1001"
             in caplog.text
         )
+
+
+async def test_remove_group_with_stale_endpoint_member(
+    zha_gateway: Gateway,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test removing a group whose member endpoint no longer exists on the device."""
+    zigpy_dev = zigpy_device(zha_gateway, with_basic_cluster=True)
+    zigpy_dev.endpoints[3].add_input_cluster(general.Groups.cluster_id)
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+
+    group: Group = zha_device.gateway.groups[0x1001]
+    await zha_device.async_add_endpoint_to_group(3, group.group_id)
+    assert (zha_device.ieee, 3) in group.zigpy_group.members
+    assert len(group.members) == 1
+
+    # The endpoint disappears (e.g. a different radio or a quirk change)
+    del zigpy_dev.endpoints[3]
+
+    await zha_gateway.async_remove_zigpy_group(group.group_id)
+
+    assert group.group_id not in zha_gateway.application_controller.groups
+    assert "Failed to remove endpoint: 3" not in caplog.text
+
+
+async def test_remove_stale_endpoint_from_group(zha_gateway: Gateway) -> None:
+    """Test removing a stale endpoint member drops the membership without a request."""
+    zigpy_dev = zigpy_device(zha_gateway, with_basic_cluster=True)
+    zigpy_dev.endpoints[3].add_input_cluster(general.Groups.cluster_id)
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+
+    group: Group = zha_device.gateway.groups[0x1001]
+    await zha_device.async_add_endpoint_to_group(3, group.group_id)
+    assert (zha_device.ieee, 3) in group.zigpy_group.members
+
+    del zigpy_dev.endpoints[3]
+
+    with patch("zigpy.zcl.Cluster.request", side_effect=AssertionError):
+        await zha_device.async_remove_endpoint_from_group(3, group.group_id)
+
+    assert (zha_device.ieee, 3) not in group.zigpy_group.members
 
 
 async def test_async_bind_to_group(
@@ -1003,6 +1212,41 @@ async def test_device_firmware_version_syncing(zha_gateway: Gateway) -> None:
             )
         )
     ]
+
+
+async def test_device_firmware_version_listener_not_duplicated(
+    zha_gateway: Gateway,
+) -> None:
+    """Test re-initializing a device keeps a single firmware version listener."""
+    zigpy_dev = await zigpy_device_from_json(
+        zha_gateway.application_controller,
+        "tests/data/devices/philips-sml001-0x42006bb7.json",
+    )
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+    update_entity = get_entity(zha_device, platform=Platform.UPDATE)
+    num_listeners = len(update_entity._listeners[STATE_CHANGED])
+
+    # The device becomes unavailable and available again a few times, and is
+    # re-initialized each time
+    for _ in range(3):
+        zha_device.update_available(False)
+        zha_device.update_available(True)
+        await zha_gateway.async_block_till_done()
+
+    assert len(update_entity._listeners[STATE_CHANGED]) == num_listeners
+
+    with patch.object(
+        zha_device,
+        "async_update_firmware_version",
+        wraps=zha_device.async_update_firmware_version,
+    ) as async_update_firmware_version:
+        update_entity._cluster.update_attribute(
+            Ota.AttributeDefs.current_file_version.id,
+            zigpy.types.uint32_t(0xABCD1234),
+        )
+
+    assert zha_device.firmware_version == "0xabcd1234"
+    assert async_update_firmware_version.mock_calls == [call("0xabcd1234")]
 
 
 async def test_quirks_v2_device_renaming(zha_gateway: Gateway) -> None:
@@ -1194,6 +1438,101 @@ async def test_primary_entity_reelection(zha_gateway: Gateway) -> None:
     assert not ias_zone.primary
 
 
+async def test_force_create_skips_support_check(zha_gateway: Gateway) -> None:
+    """Test that a force-created entity is kept while its attribute is unsupported."""
+
+    registry = DeviceRegistry()
+
+    @registry.register_device
+    class ForcedOnLevelQuirk(Device):
+        _device_match = DeviceMatch(applies_to=(ModelInfo("Philips", "LCT014"),))
+
+        def discover_entities(self) -> Iterator[PlatformEntity]:
+            yield from super().discover_entities()
+
+            endpoint = self.endpoints[11]
+            yield OnLevelConfigurationEntity(
+                endpoint=endpoint,
+                device=self,
+                cluster=endpoint.zigpy_endpoint.level,
+                force_create=True,
+                unique_id_suffix="forced",
+            )
+
+    zigpy_dev = registry.resolve(
+        await zigpy_device_from_json(
+            zha_gateway.application_controller,
+            "tests/data/devices/philips-lct014-0x01001a02.json",
+        )
+    )
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+
+    # The fixture marks `on_level` as unsupported
+    assert zigpy_dev.endpoints[11].level.is_attribute_unsupported(
+        general.LevelControl.AttributeDefs.on_level.name
+    )
+
+    default_key = (Platform.NUMBER, f"{zigpy_dev.ieee}-11-8-on_level")
+    forced_key = (Platform.NUMBER, f"{zigpy_dev.ieee}-11-8-forced")
+
+    assert default_key not in zha_device.platform_entities
+    assert forced_key in zha_device.platform_entities
+
+    await zha_device.recompute_entities()
+
+    assert default_key not in zha_device.platform_entities
+    assert forced_key in zha_device.platform_entities
+
+
+async def test_entity_type_overrides_class_category(zha_gateway: Gateway) -> None:
+    """Test that `entity_type` only overrides the class's category when given."""
+    zigpy_dev = await zigpy_device_from_json(
+        zha_gateway.application_controller,
+        "tests/data/devices/philips-lct014-0x01001a02.json",
+    )
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+    endpoint = zha_device.endpoints[11]
+
+    def create(
+        entity_type: EntityType | None,
+    ) -> StartUpCurrentLevelConfigurationEntity:
+        return StartUpCurrentLevelConfigurationEntity(
+            endpoint=endpoint,
+            device=zha_device,
+            cluster=endpoint.zigpy_endpoint.level,
+            entity_type=entity_type,
+        )
+
+    assert create(None).entity_category == EntityCategory.CONFIG
+    assert create(EntityType.STANDARD).entity_category is None
+    assert create(EntityType.CONFIG).entity_category == EntityCategory.CONFIG
+    assert create(EntityType.DIAGNOSTIC).entity_category == EntityCategory.DIAGNOSTIC
+
+
+async def test_unique_id_overrides_legacy_unique_id(zha_gateway: Gateway) -> None:
+    """Test that an explicit `unique_id` overrides a class's legacy unique ID."""
+    zigpy_dev = await zigpy_device_from_json(
+        zha_gateway.application_controller,
+        "tests/data/devices/philips-lct014-0x01001a02.json",
+    )
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+    endpoint = zha_device.endpoints[11]
+
+    legacy = HueLight(
+        endpoint=endpoint, device=zha_device, cluster=endpoint.zigpy_endpoint.on_off
+    )
+    overridden = HueLight(
+        endpoint=endpoint,
+        device=zha_device,
+        cluster=endpoint.zigpy_endpoint.on_off,
+        unique_id=f"{zigpy_dev.ieee}-11-override",
+    )
+
+    assert legacy.unique_id == f"{zigpy_dev.ieee}-11"
+    assert overridden.unique_id == f"{zigpy_dev.ieee}-11-override"
+    assert overridden.unique_id_base == f"{zigpy_dev.ieee}-11-override"
+
+
 async def test_primary_entity_election_ignores_enabled(zha_gateway: Gateway) -> None:
     """Test the election ignores runtime enabled state.
 
@@ -1351,7 +1690,6 @@ async def test_quirks_v2_change_entity_metadata(zha_gateway: Gateway) -> None:
     (
         QuirkBuilder("CentraLite", "3405-L")
         .change_entity_metadata(
-            endpoint_id=1,
             unique_id_suffix="-lqi",
             new_device_class=SensorDeviceClass.POWER,
             new_state_class=SensorStateClass.MEASUREMENT,
@@ -1407,7 +1745,7 @@ async def test_quirks_v2_change_entity_metadata(zha_gateway: Gateway) -> None:
 
     assert lqi_entity is not None, "LQI sensor entity should exist"
 
-    # Verify metadata changes were applied - first filter matches by endpoint_id=1 and unique_id_suffix="-lqi"
+    # Verify metadata changes were applied - first filter matches by endpoint_id=1, cluster_id=Basic and unique_id_suffix="-lqi"
     assert lqi_entity._attr_device_class == SensorDeviceClass.POWER
     assert lqi_entity._attr_state_class == SensorStateClass.MEASUREMENT
     assert lqi_entity._attr_entity_category == EntityType.CONFIG
@@ -1948,6 +2286,102 @@ async def test_reinitialize_after_on_remove_emits_events(
     assert event_listener.call_count == entity_count
 
 
+async def test_reinitialize_does_not_activate_live_entity_copies(
+    zha_gateway: Gateway,
+) -> None:
+    """Test that re-initializing a live device does not duplicate its listeners."""
+    zigpy_dev = await zigpy_device_from_json(
+        zha_gateway.application_controller,
+        "tests/data/devices/ikea-of-sweden-tradfri-on-off-switch.json",
+    )
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+    entities = dict(zha_device.platform_entities)
+
+    listener = mock.Mock()
+    zha_device.on_all_events(listener)
+
+    async def initialize_and_receive(*args: Any, **kwargs: Any) -> None:
+        # A sleepy remote becoming available again: it keeps sending commands
+        # while its attributes are read
+        zigpy_dev.packet_received(
+            zigpy.types.ZigbeePacket(
+                src_ep=1,
+                dst_ep=1,
+                tsn=1,
+                profile_id=zigpy.profiles.zha.PROFILE_ID,
+                cluster_id=general.OnOff.cluster_id,
+                data=zigpy.types.SerializableBytes(b"\x01\x01\x01"),
+            )
+        )
+        await initialize_cluster_configs(*args, **kwargs)
+
+    with patch(
+        "zha.zigbee.device.initialize_cluster_configs",
+        side_effect=initialize_and_receive,
+    ) as mock_initialize:
+        await zha_device.async_initialize(from_cache=False)
+
+    assert mock_initialize.call_count == 1
+
+    # The command emits a single zha_event
+    on_events = [
+        mock_call.args[0]
+        for mock_call in listener.mock_calls
+        if isinstance(mock_call.args[0], ZHAEvent)
+        and mock_call.args[0].data.get("command") == "on"
+    ]
+    assert len(on_events) == 1
+
+    # The live entities were kept rather than replaced by new copies
+    assert zha_device.platform_entities.keys() == entities.keys()
+    assert all(
+        zha_device.platform_entities[key] is entity for key, entity in entities.items()
+    )
+
+
+async def test_reinitialize_does_not_activate_live_entity_copies_renamed_by_quirk(
+    zha_gateway: Gateway,
+) -> None:
+    """Test that re-initializing skips copies of entities whose ID a quirk changed."""
+    registry = DeviceRegistry()
+    (
+        QuirkBuilder("CentraLite", "3405-L")
+        .change_entity_metadata(
+            function=lambda entity: isinstance(entity, LQISensor),
+            new_unique_id="custom_lqi_unique_id",
+        )
+        .add_to_registry(registry)
+    )
+    zigpy_dev = registry.resolve(
+        await zigpy_device_from_json(
+            zha_gateway.application_controller,
+            "tests/data/devices/centralite-3405-l-0x10025310.json",
+        )
+    )
+    zha_device = await join_zigpy_device(zha_gateway, zigpy_dev)
+    entities = dict(zha_device.platform_entities)
+    assert (Platform.SENSOR, "custom_lqi_unique_id") in entities
+
+    pending_during_reads: list[PlatformEntity] = []
+
+    async def initialize_and_capture(*args: Any, **kwargs: Any) -> None:
+        pending_during_reads.extend(zha_device._pending_entities)
+        await initialize_cluster_configs(*args, **kwargs)
+
+    with patch(
+        "zha.zigbee.device.initialize_cluster_configs",
+        side_effect=initialize_and_capture,
+    ):
+        await zha_device.async_initialize(from_cache=False)
+
+    # No copy of a live entity was activated, the renamed one included
+    assert pending_during_reads == []
+    assert zha_device.platform_entities.keys() == entities.keys()
+    assert all(
+        zha_device.platform_entities[key] is entity for key, entity in entities.items()
+    )
+
+
 async def test_remove_entity_no_event(zha_gateway: Gateway) -> None:
     """Test that _remove_entity with emit_event=False does not emit."""
     zigpy_dev = await zigpy_device_from_json(
@@ -2067,15 +2501,13 @@ async def test_gateway_reconfigure_with_swap(
 
     # Create a group containing this device so we can verify that group
     # subscriptions are refreshed after the reinterview rebuild.
-    zha_group = await zha_gateway.async_create_zigpy_group(
-        "Test Group",
-        [GroupMemberReference(ieee=zigpy_dev.ieee, endpoint_id=3)],
-    )
+    zha_group = await zha_gateway.async_create_zigpy_group("Test Group", members=None)
     await zha_gateway.async_block_till_done()
     assert zha_group is not None
 
-    # The mock endpoint.request doesn't actually add to the zigpy group,
-    # so add manually.
+    # The device's endpoint has no `Groups` cluster, so it cannot join a group
+    # itself, and the mock endpoint.request doesn't add it to the zigpy group
+    # either, so add it manually.
     zha_group.zigpy_group.add_member(zigpy_dev.endpoints[3], suppress_event=True)
 
     # Register a mock group entity so the group subscribes to member entities.

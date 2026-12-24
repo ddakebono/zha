@@ -8,7 +8,7 @@
   "friendly_model": "Z3-1BRL",
   "name": "Lutron Z3-1BRL",
   "quirk_applied": false,
-  "quirk_class": "zigpy.device.Device",
+  "quirk_class": "zigpy.device.ZigbeeDevice",
   "exposes_features": [],
   "manufacturer_code": 4420,
   "power_source": "Battery or Unknown",
@@ -206,6 +206,7 @@
         "device_ieee": "ff:ff:00:0f:e7:fb:f0:07",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "command": "identify",
         "args": [
@@ -231,8 +232,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ff:ff:00:0f:e7:fb:f0:07",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -254,8 +256,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ff:ff:00:0f:e7:fb:f0:07",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -283,6 +286,7 @@
         "device_ieee": "ff:ff:00:0f:e7:fb:f0:07",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": 100.0,
         "suggested_display_precision": 0,
@@ -311,6 +315,7 @@
         "device_ieee": "ff:ff:00:0f:e7:fb:f0:07",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "installed_version": "0x00000c08",
         "in_progress": false,
@@ -323,6 +328,7 @@
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

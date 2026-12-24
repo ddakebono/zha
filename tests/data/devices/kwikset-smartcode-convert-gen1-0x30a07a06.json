@@ -8,7 +8,7 @@
   "friendly_model": "SMARTCODE_CONVERT_GEN1",
   "name": "Kwikset SMARTCODE_CONVERT_GEN1",
   "quirk_applied": false,
-  "quirk_class": "zigpy.device.Device",
+  "quirk_class": "zigpy.device.ZigbeeDevice",
   "exposes_features": [],
   "manufacturer_code": 4242,
   "power_source": "Battery or Unknown",
@@ -275,6 +275,7 @@
         "device_ieee": "00:24:46:ff:fd:03:83:d9",
         "endpoint_id": 2,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "command": "identify",
         "args": [
@@ -302,6 +303,7 @@
         "device_ieee": "00:24:46:ff:fd:03:83:d9",
         "endpoint_id": 2,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_locked": true
       }
@@ -323,8 +325,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "00:24:46:ff:fd:03:83:d9",
-        "endpoint_id": 2,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -346,8 +349,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "00:24:46:ff:fd:03:83:d9",
-        "endpoint_id": 2,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -375,6 +379,7 @@
         "device_ieee": "00:24:46:ff:fd:03:83:d9",
         "endpoint_id": 2,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": 100.0,
         "suggested_display_precision": 0,
@@ -401,6 +406,7 @@
         "device_ieee": "00:24:46:ff:fd:03:83:d9",
         "endpoint_id": 2,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": 25.0,
         "suggested_display_precision": null,
@@ -426,6 +432,7 @@
         "device_ieee": "00:24:46:ff:fd:03:83:d9",
         "endpoint_id": 2,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "installed_version": "0x30a07a06",
         "in_progress": false,
@@ -438,6 +445,7 @@
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

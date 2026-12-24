@@ -8,7 +8,7 @@
   "friendly_model": "MS01",
   "name": "eWeLink MS01",
   "quirk_applied": false,
-  "quirk_class": "zigpy.device.Device",
+  "quirk_class": "zigpy.device.ZigbeeDevice",
   "exposes_features": [],
   "manufacturer_code": 0,
   "power_source": "Battery or Unknown",
@@ -197,6 +197,7 @@
         "device_ieee": "ab:cd:ef:12:5e:7d:ad:d6",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false,
         "attribute_name": "zone_status"
@@ -221,6 +222,7 @@
         "device_ieee": "ab:cd:ef:12:5e:7d:ad:d6",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "command": "identify",
         "args": [
@@ -246,8 +248,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ab:cd:ef:12:5e:7d:ad:d6",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -269,8 +272,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ab:cd:ef:12:5e:7d:ad:d6",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -298,6 +302,7 @@
         "device_ieee": "ab:cd:ef:12:5e:7d:ad:d6",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": 100.0,
         "suggested_display_precision": 0,
@@ -308,6 +313,7 @@
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

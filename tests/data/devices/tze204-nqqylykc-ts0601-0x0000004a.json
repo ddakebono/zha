@@ -203,6 +203,7 @@
         "device_ieee": "ab:cd:ef:12:11:27:8d:66",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "on": false,
         "brightness": null,
@@ -241,8 +242,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ab:cd:ef:12:11:27:8d:66",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -264,8 +266,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ab:cd:ef:12:11:27:8d:66",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -291,6 +294,7 @@
         "device_ieee": "ab:cd:ef:12:11:27:8d:66",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "installed_version": "0x0000004a",
         "in_progress": false,
@@ -303,6 +307,7 @@
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

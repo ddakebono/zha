@@ -399,9 +399,9 @@
       ]
     },
     "232": {
-      "profile_id": 49413,
+      "profile_id": 260,
       "device_type": {
-        "name": "unknown",
+        "name": "LEVEL_CONTROL_SWITCH",
         "id": 1
       },
       "in_clusters": [
@@ -501,11 +501,12 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 218,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "mode": "auto",
         "native_max_value": 1023.0,
-        "native_min_value": 0,
+        "native_min_value": 0.0,
         "native_step": 1.0,
         "native_unit_of_measurement": null
       },
@@ -527,11 +528,12 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 219,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "mode": "auto",
         "native_max_value": 1023.0,
-        "native_min_value": 0,
+        "native_min_value": 0.0,
         "native_step": 1.0,
         "native_unit_of_measurement": null
       }
@@ -555,6 +557,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 208,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -578,6 +581,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 209,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -601,6 +605,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 210,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -624,6 +629,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 211,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -647,10 +653,59 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 215,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
         "unit": null
+      },
+      {
+        "fallback_name": null,
+        "unique_id": "ab:cd:ef:12:e9:3f:91:6d-232-0-lqi",
+        "migrate_unique_ids": [],
+        "platform": "sensor",
+        "class_name": "LQISensor",
+        "translation_key": "lqi",
+        "translation_placeholders": null,
+        "device_class": null,
+        "state_class": "measurement",
+        "entity_category": "diagnostic",
+        "entity_registry_enabled_default": false,
+        "enabled": true,
+        "primary": false,
+        "extra_state_attribute_names": [],
+        "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
+        "endpoint_id": null,
+        "available": true,
+        "child_device_id": null,
+        "group_id": null,
+        "native_value": 255,
+        "suggested_display_precision": null,
+        "unit": null
+      },
+      {
+        "fallback_name": null,
+        "unique_id": "ab:cd:ef:12:e9:3f:91:6d-232-0-rssi",
+        "migrate_unique_ids": [],
+        "platform": "sensor",
+        "class_name": "RSSISensor",
+        "translation_key": "rssi",
+        "translation_placeholders": null,
+        "device_class": "signal_strength",
+        "state_class": "measurement",
+        "entity_category": "diagnostic",
+        "entity_registry_enabled_default": false,
+        "enabled": true,
+        "primary": false,
+        "extra_state_attribute_names": [],
+        "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
+        "endpoint_id": null,
+        "available": true,
+        "child_device_id": null,
+        "group_id": null,
+        "native_value": -63,
+        "suggested_display_precision": null,
+        "unit": "dBm"
       }
     ],
     "switch": [
@@ -672,6 +727,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 208,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -693,6 +749,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 209,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": 1
       },
@@ -714,6 +771,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 210,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": 0
       },
@@ -735,6 +793,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 211,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": 1
       },
@@ -756,6 +815,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 212,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -777,6 +837,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 213,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -798,6 +859,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 214,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -819,6 +881,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 215,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -840,6 +903,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 216,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -861,6 +925,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 217,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -882,6 +947,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 218,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -903,6 +969,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 219,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -924,6 +991,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 220,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -945,6 +1013,7 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 221,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       },
@@ -966,11 +1035,13 @@
         "device_ieee": "ab:cd:ef:12:e9:3f:91:6d",
         "endpoint_id": 222,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

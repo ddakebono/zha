@@ -26,8 +26,8 @@ from zha.application.platforms import (
     ClusterConfig,
     ClusterMatch,
     GroupEntity,
-    PlatformEntity,
     PlatformFeatureGroup,
+    ZclPlatformEntity,
     register_entity,
     register_group_entity,
 )
@@ -242,8 +242,10 @@ class BaseFan(BaseEntity, ABC):
 
 
 @register_entity(hvac.Fan.cluster_id)
-class Fan(BaseFan, PlatformEntity):
+class Fan(BaseFan, ZclPlatformEntity):
     """Representation of a ZHA fan."""
+
+    _attr_group_member = True
 
     _cluster_match = ClusterMatch(
         server_clusters=frozenset({hvac.Fan.cluster_id}),
@@ -356,7 +358,14 @@ class FanGroup(BaseFan, GroupEntity):
 
     async def _async_set_fan_mode(self, fan_mode: int) -> None:
         """Set the fan mode for the group."""
-        await write_attributes_safe(self._cluster, {"fan_mode": fan_mode})
+        # A multicast write gets no response from the members: zigpy only returns a
+        # synthesized default response, so there is no per-attribute status to check.
+        # Nothing reads the group cluster's attribute cache (the group state follows
+        # the members' own fan mode), and zigpy's cache update after a write expects a
+        # device (it reads `endpoint.device.ieee`), so skip it.
+        await self._cluster.write_attributes(
+            {hvac.Fan.AttributeDefs.fan_mode.name: fan_mode}, update_cache=False
+        )
         self.maybe_emit_state_changed_event()
 
     def update(self, _: Any = None) -> None:
@@ -368,8 +377,10 @@ class FanGroup(BaseFan, GroupEntity):
             "All platform entity states for group entity members: %s", all_states
         )
 
-        percentage_states = [state for state in all_states if state.percentage]
-        preset_mode_states = [state for state in all_states if state.preset_mode]
+        # Unavailable members keep their last state, ignore them
+        states = [state for state in all_states if state.available]
+        percentage_states = [state for state in states if state.percentage]
+        preset_mode_states = [state for state in states if state.preset_mode]
 
         if percentage_states:
             self._percentage = percentage_states[0].percentage
@@ -385,7 +396,7 @@ class FanGroup(BaseFan, GroupEntity):
 
 
 @register_entity(IKEA_AIR_PURIFIER_CLUSTER)
-class IkeaFan(BaseFan, PlatformEntity):
+class IkeaFan(BaseFan, ZclPlatformEntity):
     """Representation of an Ikea fan."""
 
     _attr_supported_features: FanEntityFeature = (
@@ -400,48 +411,13 @@ class IkeaFan(BaseFan, PlatformEntity):
         models=frozenset({"STARKVIND Air purifier", "STARKVIND Air purifier table"}),
     )
 
-    # Aggregated reporting/bind config for the whole STARKVIND manufacturer
-    # cluster; sibling ChildLock/DisableLed switches don't need their own.
+    # Bind and reporting config for the attributes this entity uses. The quirk
+    # declares its own config for the other attributes of the manufacturer
+    # specific cluster; both are merged before the device is configured.
     _server_cluster_config = {
         IKEA_AIR_PURIFIER_CLUSTER: ClusterConfig(
             bind=True,
             attributes={
-                "filter_run_time": AttrConfig(
-                    read_on_startup=False,
-                    reporting=ReportingConfig(
-                        min_interval=30, max_interval=900, reportable_change=1
-                    ),
-                ),
-                "replace_filter": AttrConfig(
-                    read_on_startup=False,
-                    reporting=ReportingConfig(
-                        min_interval=0, max_interval=900, reportable_change=1
-                    ),
-                ),
-                "filter_life_time": AttrConfig(
-                    read_on_startup=False,
-                    reporting=ReportingConfig(
-                        min_interval=30, max_interval=900, reportable_change=1
-                    ),
-                ),
-                "disable_led": AttrConfig(
-                    read_on_startup=False,
-                    reporting=ReportingConfig(
-                        min_interval=0, max_interval=900, reportable_change=1
-                    ),
-                ),
-                "air_quality_25pm": AttrConfig(
-                    read_on_startup=False,
-                    reporting=ReportingConfig(
-                        min_interval=0, max_interval=900, reportable_change=1
-                    ),
-                ),
-                "child_lock": AttrConfig(
-                    read_on_startup=False,
-                    reporting=ReportingConfig(
-                        min_interval=0, max_interval=900, reportable_change=1
-                    ),
-                ),
                 "fan_mode": AttrConfig(
                     read_on_startup=False,
                     reporting=ReportingConfig(
@@ -452,12 +428,6 @@ class IkeaFan(BaseFan, PlatformEntity):
                     read_on_startup=False,
                     reporting=ReportingConfig(
                         min_interval=0, max_interval=900, reportable_change=1
-                    ),
-                ),
-                "device_run_time": AttrConfig(
-                    read_on_startup=False,
-                    reporting=ReportingConfig(
-                        min_interval=30, max_interval=900, reportable_change=1
                     ),
                 ),
             },

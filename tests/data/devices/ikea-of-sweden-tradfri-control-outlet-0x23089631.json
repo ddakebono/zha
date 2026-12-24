@@ -250,6 +250,7 @@
         "device_ieee": "00:0d:6f:ff:fe:a5:b7:93",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "command": "identify",
         "args": [
@@ -277,6 +278,7 @@
         "device_ieee": "00:0d:6f:ff:fe:a5:b7:93",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "current_option": "PreviousValue",
         "enum": "StartUpOnOff",
@@ -305,8 +307,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "00:0d:6f:ff:fe:a5:b7:93",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -328,8 +331,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "00:0d:6f:ff:fe:a5:b7:93",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -355,6 +359,7 @@
         "device_ieee": "00:0d:6f:ff:fe:a5:b7:93",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": 0
       }
@@ -378,6 +383,7 @@
         "device_ieee": "00:0d:6f:ff:fe:a5:b7:93",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "installed_version": "0x23089631",
         "in_progress": false,
@@ -390,6 +396,7 @@
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

@@ -8,7 +8,7 @@
   "friendly_model": "Test Device",
   "name": "iSilentLLC Test Device",
   "quirk_applied": false,
-  "quirk_class": "zigpy.device.Device",
+  "quirk_class": "zigpy.device.ZigbeeDevice",
   "exposes_features": [],
   "manufacturer_code": 4660,
   "power_source": "Mains",
@@ -192,6 +192,7 @@
         "device_ieee": "74:4d:bd:ff:fe:60:7c:c2",
         "endpoint_id": 10,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "command": "identify",
         "args": [
@@ -217,8 +218,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "74:4d:bd:ff:fe:60:7c:c2",
-        "endpoint_id": 10,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -240,8 +242,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "74:4d:bd:ff:fe:60:7c:c2",
-        "endpoint_id": 10,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -267,6 +270,7 @@
         "device_ieee": "74:4d:bd:ff:fe:60:7c:c2",
         "endpoint_id": 10,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": 0
       },
@@ -288,11 +292,13 @@
         "device_ieee": "74:4d:bd:ff:fe:60:7c:c2",
         "endpoint_id": 11,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": 0
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

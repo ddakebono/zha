@@ -8,7 +8,7 @@
   "friendly_model": "SM0301",
   "name": "_TZ2000_k4yr34vv SM0301",
   "quirk_applied": false,
-  "quirk_class": "zigpy.device.Device",
+  "quirk_class": "zigpy.device.ZigbeeDevice",
   "exposes_features": [],
   "manufacturer_code": 4692,
   "power_source": "Mains",
@@ -181,12 +181,6 @@
               "value": 17800
             },
             {
-              "id": "0x0012",
-              "name": "mode",
-              "zcl_type": "enum8",
-              "unsupported": true
-            },
-            {
               "id": "0x0001",
               "name": "motor_step_size",
               "zcl_type": "uint8",
@@ -314,6 +308,7 @@
         "device_ieee": "ab:cd:ef:12:27:35:c8:17",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "command": "identify",
         "args": [
@@ -341,6 +336,7 @@
         "device_ieee": "ab:cd:ef:12:27:35:c8:17",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "current_position": 100,
         "current_tilt_position": null,
@@ -369,6 +365,7 @@
         "device_ieee": "ab:cd:ef:12:27:35:c8:17",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": 254,
         "mode": "auto",
@@ -395,6 +392,7 @@
         "device_ieee": "ab:cd:ef:12:27:35:c8:17",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": 0,
         "mode": "auto",
@@ -423,6 +421,7 @@
         "device_ieee": "ab:cd:ef:12:27:35:c8:17",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "current_option": "On",
         "enum": "StartUpOnOff",
@@ -451,8 +450,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ab:cd:ef:12:27:35:c8:17",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -474,8 +474,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ab:cd:ef:12:27:35:c8:17",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -501,6 +502,7 @@
         "device_ieee": "ab:cd:ef:12:27:35:c8:17",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "installed_version": null,
         "in_progress": false,
@@ -513,6 +515,7 @@
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

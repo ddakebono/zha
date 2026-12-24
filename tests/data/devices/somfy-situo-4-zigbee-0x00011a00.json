@@ -8,7 +8,7 @@
   "friendly_model": "Situo 4 Zigbee",
   "name": "SOMFY Situo 4 Zigbee",
   "quirk_applied": false,
-  "quirk_class": "zigpy.device.Device",
+  "quirk_class": "zigpy.device.ZigbeeDevice",
   "exposes_features": [],
   "manufacturer_code": 4640,
   "power_source": "Battery or Unknown",
@@ -448,6 +448,7 @@
         "device_ieee": "ab:cd:ef:12:85:3b:98:5a",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": true,
         "attribute_name": "on_off"
@@ -470,6 +471,7 @@
         "device_ieee": "ab:cd:ef:12:85:3b:98:5a",
         "endpoint_id": 2,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false,
         "attribute_name": "on_off"
@@ -492,6 +494,7 @@
         "device_ieee": "ab:cd:ef:12:85:3b:98:5a",
         "endpoint_id": 3,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false,
         "attribute_name": "on_off"
@@ -514,6 +517,7 @@
         "device_ieee": "ab:cd:ef:12:85:3b:98:5a",
         "endpoint_id": 4,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": false,
         "attribute_name": "on_off"
@@ -538,6 +542,7 @@
         "device_ieee": "ab:cd:ef:12:85:3b:98:5a",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "command": "identify",
         "args": [
@@ -563,8 +568,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ab:cd:ef:12:85:3b:98:5a",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -586,8 +592,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "ab:cd:ef:12:85:3b:98:5a",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -615,6 +622,7 @@
         "device_ieee": "ab:cd:ef:12:85:3b:98:5a",
         "endpoint_id": 232,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": 77.0,
         "suggested_display_precision": 0,
@@ -643,6 +651,7 @@
         "device_ieee": "ab:cd:ef:12:85:3b:98:5a",
         "endpoint_id": 232,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "installed_version": "0x00011a00",
         "in_progress": false,
@@ -655,6 +664,7 @@
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

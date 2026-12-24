@@ -8,7 +8,7 @@
   "friendly_model": "SA-003-Zigbee",
   "name": "eWeLink SA-003-Zigbee",
   "quirk_applied": false,
-  "quirk_class": "zigpy.device.Device",
+  "quirk_class": "zigpy.device.ZigbeeDevice",
   "exposes_features": [],
   "manufacturer_code": 0,
   "power_source": "Mains",
@@ -157,6 +157,7 @@
         "device_ieee": "00:12:4b:00:1d:8b:65:1c",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "command": "identify",
         "args": [
@@ -182,8 +183,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "00:12:4b:00:1d:8b:65:1c",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -205,8 +207,9 @@
         "primary": false,
         "extra_state_attribute_names": [],
         "device_ieee": "00:12:4b:00:1d:8b:65:1c",
-        "endpoint_id": 1,
+        "endpoint_id": null,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "native_value": null,
         "suggested_display_precision": null,
@@ -232,11 +235,13 @@
         "device_ieee": "00:12:4b:00:1d:8b:65:1c",
         "endpoint_id": 1,
         "available": true,
+        "child_device_id": null,
         "group_id": null,
         "is_on": 1
       }
     ]
   },
+  "child_devices": [],
   "neighbors": [],
   "routes": []
 }

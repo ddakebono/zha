@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-import functools
 import logging
+import math
 from typing import TYPE_CHECKING, Any
 
 from zigpy.zcl import (
@@ -30,10 +30,10 @@ from zha.application.platforms import (
     EntityCategory,
     PlatformEntity,
     PlatformFeatureGroup,
+    ZclPlatformEntity,
     register_entity,
 )
 from zha.application.platforms.const import (
-    IKEA_AIR_PURIFIER_CLUSTER,
     SINOPE_MANUFACTURER_CLUSTER,
     TUYA_MANUFACTURER_CLUSTER,
 )
@@ -42,7 +42,7 @@ from zha.application.platforms.legacy_quirks import AQARA_OPPLE_CLUSTER
 from zha.application.platforms.number.bacnet import BACNET_UNITS_TO_HA_UNITS
 from zha.application.platforms.number.const import ICONS, NumberDeviceClass, NumberMode
 from zha.quirks import DANFOSS_ALLY_THERMOSTAT
-from zha.units import UnitOfMass, UnitOfTemperature, UnitOfTime
+from zha.units import UnitOfTemperature, UnitOfTime
 
 if TYPE_CHECKING:
     from zha.zigbee.device import Device
@@ -110,12 +110,12 @@ class BaseNumber(PlatformEntity, ABC):
         """Return the value step."""
         return self._attr_native_step
 
-    @functools.cached_property
+    @property
     def native_unit_of_measurement(self) -> str | None:
         """Return the unit the value is expressed in."""
         return self._attr_native_unit_of_measurement
 
-    @functools.cached_property
+    @property
     def mode(self) -> NumberMode:
         """Return the mode of the entity."""
         return self._attr_mode
@@ -126,7 +126,7 @@ class BaseNumber(PlatformEntity, ABC):
 
 
 @register_entity(AnalogOutput.cluster_id)
-class AnalogOutputNumber(BaseNumber):
+class AnalogOutputNumber(BaseNumber, ZclPlatformEntity):
     """Representation of a ZHA Number entity."""
 
     _cluster_match = ClusterMatch(
@@ -168,17 +168,44 @@ class AnalogOutputNumber(BaseNumber):
         ),
     }
 
+    _capability_attribute_ids = frozenset(
+        {
+            AnalogOutput.AttributeDefs.min_present_value.id,
+            AnalogOutput.AttributeDefs.max_present_value.id,
+            AnalogOutput.AttributeDefs.resolution.id,
+            AnalogOutput.AttributeDefs.description.id,
+            AnalogOutput.AttributeDefs.engineering_units.id,
+            AnalogOutput.AttributeDefs.application_type.id,
+        }
+    )
+
+    def __init__(self, endpoint: Endpoint, device: Device, **kwargs: Any) -> None:
+        """Init this number."""
+        super().__init__(endpoint=endpoint, device=device, **kwargs)
+        self.recompute_capabilities()
+
     def recompute_capabilities(self) -> None:
         """Recompute capabilities."""
         super().recompute_capabilities()
 
         min_val = self._cluster.get(AnalogOutput.AttributeDefs.min_present_value.name)
         max_val = self._cluster.get(AnalogOutput.AttributeDefs.max_present_value.name)
-        self._attr_native_min_value = min_val or 0
-        self._attr_native_max_value = max_val or 1023
-        self._attr_native_step = self._cluster.get(
-            AnalogOutput.AttributeDefs.resolution.name
+        # NaN is the non-value of the single precision type (ZCL 2.6.2), so treat it
+        # and unusable infinite bounds as not set
+        self._attr_native_min_value = (
+            min_val if min_val is not None and math.isfinite(min_val) else 0
         )
+        self._attr_native_max_value = (
+            max_val if max_val is not None and math.isfinite(max_val) else 1023
+        )
+
+        # Guard against 0 resolution reported by some devices
+        resolution = self._cluster.get(AnalogOutput.AttributeDefs.resolution.name)
+        if resolution is not None and math.isfinite(resolution) and resolution > 0:
+            self._attr_native_step = resolution
+        else:
+            self._attr_native_step = None
+
         self._attr_native_unit_of_measurement = BACNET_UNITS_TO_HA_UNITS.get(
             self._cluster.get(AnalogOutput.AttributeDefs.engineering_units.name)
         )
@@ -187,7 +214,8 @@ class AnalogOutputNumber(BaseNumber):
             AnalogOutput.AttributeDefs.application_type.name
         )
         if application_type is not None:
-            self._attr_icon = ICONS.get(application_type >> 16)
+            # Bits 16 to 23 are the type, bits 24 to 31 the group
+            self._attr_icon = ICONS.get((application_type >> 16) & 0xFF)
         else:
             self._attr_icon = None
 
@@ -213,7 +241,11 @@ class AnalogOutputNumber(BaseNumber):
     @property
     def native_value(self) -> float | None:
         """Return the current value."""
-        return self._cluster.get(AnalogOutput.AttributeDefs.present_value.name)
+        value = self._cluster.get(AnalogOutput.AttributeDefs.present_value.name)
+        if isinstance(value, float) and math.isnan(value):
+            # NaN is the non-value of the single precision type
+            return None
+        return value
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value from HA."""
@@ -241,10 +273,12 @@ class AnalogOutputNumber(BaseNumber):
         | AttributeWrittenEvent,
     ) -> None:
         """Handle value update from cluster."""
+        if event.attribute_id in self._capability_attribute_ids:
+            self.recompute_capabilities()
         self.maybe_emit_state_changed_event()
 
 
-class NumberConfigurationEntity(BaseNumber):
+class NumberConfigurationEntity(BaseNumber, ZclPlatformEntity):
     """Representation of a ZHA number configuration entity."""
 
     _attr_entity_category = EntityCategory.CONFIG
@@ -253,6 +287,8 @@ class NumberConfigurationEntity(BaseNumber):
     _attr_native_step: float = 1.0
     _multiplier: float = 1
     _attribute_name: str
+    # Attributes the range is computed from, see `recompute_capabilities`
+    _capability_attribute_names: frozenset[str] = frozenset()
 
     def __init__(
         self,
@@ -336,7 +372,7 @@ class NumberConfigurationEntity(BaseNumber):
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value from HA."""
         await write_attributes_safe(
-            self._cluster, {self._attribute_name: int(value / self._multiplier)}
+            self._cluster, {self._attribute_name: round(value / self._multiplier)}
         )
         self.maybe_emit_state_changed_event()
 
@@ -360,8 +396,11 @@ class NumberConfigurationEntity(BaseNumber):
         | AttributeWrittenEvent,
     ) -> None:
         """Handle value update from cluster."""
-        if event.attribute_name == self._attribute_name:
-            self.maybe_emit_state_changed_event()
+        if event.attribute_name in self._capability_attribute_names:
+            self.recompute_capabilities()
+        elif event.attribute_name != self._attribute_name:
+            return
+        self.maybe_emit_state_changed_event()
 
 
 @register_entity(AQARA_OPPLE_CLUSTER)
@@ -742,24 +781,6 @@ class TimerDurationMinutes(NumberConfigurationEntity):
     )
 
 
-@register_entity(IKEA_AIR_PURIFIER_CLUSTER)
-class FilterLifeTime(NumberConfigurationEntity):
-    """Representation of a ZHA filter lifetime configuration entity."""
-
-    _unique_id_suffix = "filter_life_time"
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_native_min_value: float = 0x00
-    _attr_native_max_value: float = 0xFFFFFFFF
-    _attr_native_unit_of_measurement: str = UnitOfTime.MINUTES
-    _attribute_name = "filter_life_time"
-    _attr_translation_key: str = "filter_life_time"
-    _cluster_id = IKEA_AIR_PURIFIER_CLUSTER
-
-    _cluster_match = ClusterMatch(
-        server_clusters=frozenset({IKEA_AIR_PURIFIER_CLUSTER}),
-    )
-
-
 @register_entity(Basic.cluster_id)
 class TiRouterTransmitPower(NumberConfigurationEntity):
     """Representation of a ZHA TI transmit power configuration entity."""
@@ -785,47 +806,6 @@ class TiRouterTransmitPower(NumberConfigurationEntity):
             },
         ),
     }
-
-
-@register_entity(AQARA_OPPLE_CLUSTER)
-class AqaraPetFeederServingSize(NumberConfigurationEntity):
-    """Aqara pet feeder serving size configuration entity."""
-
-    _unique_id_suffix = "serving_size"
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_native_min_value: float = 1
-    _attr_native_max_value: float = 10
-    _attribute_name = "serving_size"
-    _attr_translation_key: str = "serving_size"
-    _cluster_id = AQARA_OPPLE_CLUSTER
-
-    _attr_mode: NumberMode = NumberMode.BOX
-
-    _cluster_match = ClusterMatch(
-        server_clusters=frozenset({AQARA_OPPLE_CLUSTER}),
-        models=frozenset({"aqara.feeder.acn001"}),
-    )
-
-
-@register_entity(AQARA_OPPLE_CLUSTER)
-class AqaraPetFeederPortionWeight(NumberConfigurationEntity):
-    """Aqara pet feeder portion weight configuration entity."""
-
-    _unique_id_suffix = "portion_weight"
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_native_min_value: float = 1
-    _attr_native_max_value: float = 100
-    _attribute_name = "portion_weight"
-    _attr_translation_key: str = "portion_weight"
-    _cluster_id = AQARA_OPPLE_CLUSTER
-
-    _attr_mode: NumberMode = NumberMode.BOX
-    _attr_native_unit_of_measurement: str = UnitOfMass.GRAMS
-
-    _cluster_match = ClusterMatch(
-        server_clusters=frozenset({AQARA_OPPLE_CLUSTER}),
-        models=frozenset({"aqara.feeder.acn001"}),
-    )
 
 
 @register_entity(AQARA_OPPLE_CLUSTER)
@@ -1032,6 +1012,14 @@ class ZCLHeatSetpointLimitEntity(ZCLTemperatureEntity):
     """Min or max heat setpoint setting on thermostats."""
 
     _attr_native_step: float = 0.5
+    _capability_attribute_names = frozenset(
+        {
+            Thermostat.AttributeDefs.abs_min_heat_setpoint_limit.name,
+            Thermostat.AttributeDefs.abs_max_heat_setpoint_limit.name,
+            Thermostat.AttributeDefs.min_heat_setpoint_limit.name,
+            Thermostat.AttributeDefs.max_heat_setpoint_limit.name,
+        }
+    )
 
     def recompute_capabilities(self) -> None:
         """Recompute capabilities."""
